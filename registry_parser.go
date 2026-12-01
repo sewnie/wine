@@ -27,23 +27,51 @@ func ParseRegistryFile(name string) (*RegistryKey, error) {
 	return &k, nil
 }
 
+type lineReader struct {
+	// Prefer this helper over bufio.Scanner
+	r *bufio.Reader
+	n int
+}
+
+func (l *lineReader) next() (string, error) {
+	s, err := l.r.ReadString('\n')
+	if err != nil {
+		return s, err
+	}
+	l.n++
+	return s[:len(s)-1], nil
+}
+
 // Import parses the registry file from r and serializes it into a k.
 // If parsing from Wine's internal .reg files, the root registry
 // will be named, but if parsing from a exported .reg file, the root registry key
 // will have no name.
 func (k *RegistryKey) Import(r io.Reader) error {
-	scanner := bufio.NewScanner(r)
-	scanner.Scan()
-	switch header := scanner.Text(); header {
+	l := lineReader{r: bufio.NewReader(r)}
+
+	line, err := l.next()
+	if err != nil {
+		return err
+	}
+	switch line {
 	case headerWine, headerExport:
 	default:
-		return fmt.Errorf("wine: expected registry header, got %s", header)
+		return fmt.Errorf("wine: expected registry header, got %s", line)
 	}
 
 	var subkey *RegistryKey
-	for scanner.Scan() {
-		line := scanner.Text()
-		if line == "" {
+	for {
+		line, err := l.next()
+		if err != nil {
+			if err != io.EOF {
+				return fmt.Errorf("line %d: %v", l.n, err)
+			}
+			if line == "" {
+				break
+			}
+		}
+
+		if line = strings.TrimSpace(line); line == "" {
 			continue
 		}
 
@@ -108,8 +136,13 @@ func (k *RegistryKey) Import(r io.Reader) error {
 				line = line[:len(line)-1]
 				// read ahead to obtain all multiline bytes, necessary
 				// to perform little/big endian serialization
-				for scanner.Scan() {
-					line += strings.TrimSpace(scanner.Text())
+				for {
+					next, err := l.next()
+					if err != nil {
+						return fmt.Errorf("line ahead %d: %v", l.n, err)
+					}
+
+					line += strings.TrimSpace(next)
 					goto bytescan
 				}
 			}
@@ -142,7 +175,7 @@ func (k *RegistryKey) Import(r io.Reader) error {
 		}
 	}
 
-	return scanner.Err()
+	return nil
 }
 
 func parseData(value string) (RegistryData, error) {
