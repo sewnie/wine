@@ -75,6 +75,10 @@ func URL(ver string) string {
 		if ok {
 			name += "-async"
 		}
+		v, ok = strings.CutSuffix(v, "-dyasync")
+		if ok {
+			name += "-dyasync"
+		}
 
 		return fmt.Sprintf("%s/releases/download/v%[2]s/%[3]s-v%[2]s.tar.gz",
 			"https://github.com/pythonlover02/DXVK-Sarek", v, name)
