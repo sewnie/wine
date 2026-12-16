@@ -65,22 +65,11 @@ func Restore(pfx *wine.Prefix) error {
 // version at https://github.com/doitsujin/dxvk.
 //
 // If the given version was prefixed with "Sarek-", the returned URL
-// will be for https://github.com/pythonlover02/DXVK-Sarek. The Async
-// variant for DXVK-Sarek will also be used if the version was suffixed
-// with -async. This behavior is relfected in [Version].
+// will be for https://github.com/pythonlover02/DXVK-Sarek.
 func URL(ver string) string {
 	if v, ok := strings.CutPrefix(ver, "Sarek-"); ok {
 		name := "dxvk-sarek"
-		v, ok := strings.CutSuffix(v, "-async")
-		if ok {
-			name += "-async"
-		}
-		v, ok = strings.CutSuffix(v, "-dyasync")
-		if ok {
-			name += "-dyasync"
-		}
-
-		return fmt.Sprintf("%s/releases/download/v%[2]s/%[3]s-v%[2]s.tar.gz",
+		return fmt.Sprintf("%s/releases/download/v%[2]s/%[3]s-%[2]s.tar.gz",
 			"https://github.com/pythonlover02/DXVK-Sarek", v, name)
 	}
 
