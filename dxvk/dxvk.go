@@ -109,35 +109,41 @@ func DLLVersion(dllName string) (string, error) {
 		if err != nil {
 			log.Fatal(err)
 		}
-		// Game always appears before the DXVK version.
-		head := []byte("Game: \x00")
-		preStart := bytes.Index(b, head)
-		if preStart < 0 {
-			break
-		}
-		infoStart := preStart + len(head)
-		infoEnd := bytes.IndexByte(b[infoStart:], 0)
-		if infoEnd < 0 {
-			break
-		}
-		infoEnd += infoStart
-
-		verEnd := bytes.IndexByte(b[infoEnd+1:], 0)
-		if verEnd < 0 {
-			break
-		}
-		// exclude v prefix, null
-		version := string(b[infoEnd+2 : infoEnd+verEnd+1])
-
-		prefix := b[infoStart : infoEnd-2]
-		if variant, ok := bytes.CutPrefix(prefix, []byte("DXVK-")); ok {
-			return fmt.Sprintf("%s-%s", variant, version), nil
-		}
-
-		return version, nil
+		return parseVersion(b), nil
 	}
 
 	return "", nil
+}
+
+// parseVersion finds the DXVK version in the contents of the .rdata section,
+// returning an empty string if there is none.
+func parseVersion(b []byte) string {
+	// Game always appears before the DXVK version.
+	_, b, ok := bytes.Cut(b, []byte("Game: \x00"))
+	if !ok {
+		return ""
+	}
+
+	info, b, ok := bytes.Cut(b, []byte{0})
+	if !ok {
+		return ""
+	}
+
+	ver, _, ok := bytes.Cut(b, []byte{0})
+	if !ok {
+		return ""
+	}
+
+	// The v prefix comes from the git tag, builds made
+	// without git, such as 3.2.1, don't have it.
+	version := strings.TrimPrefix(string(ver), "v")
+
+	name := strings.TrimSuffix(string(info), ": ")
+	if variant, ok := strings.CutPrefix(name, "DXVK-"); ok {
+		return variant + "-" + version
+	}
+
+	return version
 }
 
 // Extract installs the DXVK DLLs by seeking to the start of
