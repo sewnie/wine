@@ -126,15 +126,16 @@ func DLLVersion(dllName string) (string, error) {
 		if verEnd < 0 {
 			break
 		}
-		// exclude v prefix, null
-		version := string(b[infoEnd+2 : infoEnd+verEnd+1])
+		// exclude null and v prefix, which is missing if DXVK was
+		// built without git, such as 3.2.1
+		version, _ := bytes.CutPrefix(b[infoEnd+1:infoEnd+verEnd+1], []byte("v"))
 
 		prefix := b[infoStart : infoEnd-2]
 		if variant, ok := bytes.CutPrefix(prefix, []byte("DXVK-")); ok {
 			return fmt.Sprintf("%s-%s", variant, version), nil
 		}
 
-		return version, nil
+		return string(version), nil
 	}
 
 	return "", nil
